@@ -497,12 +497,12 @@ export default function Dashboard() {
                   </div>
                   
                   <div className="bg-gray-50 p-6 rounded-[2rem] border border-gray-100">
-                    <div className="flex items-center justify-between">
+                    <label htmlFor="is_automated_toggle" className="flex items-center justify-between w-full cursor-pointer">
                       <div>
                         <h4 className="text-sm font-black text-gray-900 uppercase tracking-wider">Master Control</h4>
                         <p className="text-[10px] text-gray-400 font-bold uppercase mt-1">Global AI Engagement Toggle</p>
                       </div>
-                      <div className="relative inline-flex items-center cursor-pointer">
+                      <div className="relative inline-flex items-center">
                         <input 
                           type="checkbox" 
                           id="is_automated_toggle"
@@ -512,7 +512,7 @@ export default function Dashboard() {
                         />
                         <div className="w-14 h-8 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-6 peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-green-500"></div>
                       </div>
-                    </div>
+                    </label>
                   </div>
                 </div>
                 <div className="p-8 bg-gray-50 border-t border-gray-100 flex justify-end gap-4 sticky bottom-0 z-10">
