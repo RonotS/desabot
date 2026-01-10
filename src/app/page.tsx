@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Save, MessageSquare, Power, Info, Settings, History, X, UserPlus, Sparkles } from 'lucide-react';
+import { Plus, Trash2, Save, MessageSquare, Power, Info, Settings, History, X, Sparkles, Clock, Calendar, Users } from 'lucide-react';
 
 interface Client {
   id?: number;
@@ -10,12 +10,18 @@ interface Client {
   project_context: string;
   specific_instructions: string;
   is_automated: boolean;
+  response_mode: 'always' | 'command' | 'away';
+  away_start: string;
+  away_end: string;
+  away_date_start: string;
+  away_date_end: string;
 }
 
 interface Message {
   id: number;
   role: 'user' | 'assistant';
   content: string;
+  sender_name: string;
   created_at: string;
 }
 
@@ -123,15 +129,15 @@ export default function Dashboard() {
               <MessageSquare className="text-blue-600" />
               DesaBot Dashboard
             </h1>
-            <p className="text-gray-600 mt-1">Automate your project replies for clients.</p>
+            <p className="text-gray-600 mt-1 text-sm font-medium uppercase tracking-wider">Project Assistance & Automation</p>
           </div>
           <div className="flex gap-4">
             <button 
               onClick={runSetup}
-              className="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg flex items-center gap-2 transition-colors"
+              className="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg flex items-center gap-2 transition-colors text-sm font-bold"
             >
               <Settings size={18} />
-              Run DB Setup
+              Setup DB
             </button>
             <button 
               onClick={() => setEditingClient({ 
@@ -139,95 +145,131 @@ export default function Dashboard() {
                 client_name: '', 
                 project_context: '', 
                 specific_instructions: '', 
-                is_automated: false 
+                is_automated: false,
+                response_mode: 'always',
+                away_start: '18:00',
+                away_end: '08:00',
+                away_date_start: '',
+                away_date_end: ''
               })}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-2 transition-colors text-sm font-bold shadow-lg shadow-blue-200"
             >
               <Plus size={18} />
-              Add Client
+              New Project Group
             </button>
           </div>
         </header>
 
         {loading ? (
-          <div className="text-center py-20 text-gray-500">Loading clients...</div>
+          <div className="text-center py-20 text-gray-500 font-medium">Loading projects...</div>
         ) : clients.length === 0 && !editingClient ? (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-20 text-center">
-            <Info className="mx-auto text-gray-400 mb-4" size={48} />
-            <h3 className="text-xl font-medium text-gray-900 mb-2">No clients configured</h3>
-            <p className="text-gray-500 mb-6">Start by adding a client or wait for someone to message the bot.</p>
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-20 text-center">
+            <Users className="mx-auto text-gray-300 mb-4" size={64} />
+            <h3 className="text-xl font-bold text-gray-900 mb-2">No Active Projects</h3>
+            <p className="text-gray-500 mb-8 max-w-sm mx-auto">Add a project group manually or wait for the bot to be added to a Telegram group.</p>
             <button 
               onClick={() => setEditingClient({ 
                 telegram_chat_id: '', 
                 client_name: '', 
                 project_context: '', 
                 specific_instructions: '', 
-                is_automated: false 
+                is_automated: false,
+                response_mode: 'always',
+                away_start: '18:00',
+                away_end: '08:00',
+                away_date_start: '',
+                away_date_end: ''
               })}
-              className="px-6 py-3 bg-blue-600 text-white rounded-lg inline-flex items-center gap-2"
+              className="px-8 py-3 bg-blue-600 text-white rounded-xl font-bold inline-flex items-center gap-2 hover:bg-blue-700 transition-all shadow-xl shadow-blue-100"
             >
-              <Plus size={18} />
-              Add Your First Client
+              <Plus size={20} />
+              Add First Project
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {clients.map((client) => {
-              const isNew = client.project_context === 'Discovered via Telegram';
+              const isNew = client.project_context === 'Discovered Project Group';
               return (
-                <div key={client.id} className={`bg-white rounded-xl shadow-sm border overflow-hidden flex flex-col transition-all ${isNew ? 'border-amber-200 ring-2 ring-amber-50' : 'border-gray-200'}`}>
+                <div key={client.id} className={`bg-white rounded-2xl shadow-sm border overflow-hidden flex flex-col transition-all hover:shadow-md ${isNew ? 'border-amber-200 ring-4 ring-amber-50/50' : 'border-gray-200'}`}>
                   <div className="p-6 border-b border-gray-100">
                     <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                      <div className="flex-1">
+                        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2 leading-tight">
                           {client.client_name}
                           {isNew && (
-                            <span className="bg-amber-100 text-amber-700 text-[10px] uppercase font-black px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span className="bg-amber-100 text-amber-700 text-[9px] uppercase font-black px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0">
                               <Sparkles size={10} />
-                              New
+                              Discovered
                             </span>
                           )}
                         </h3>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 shrink-0">
                         <button 
                           onClick={() => fetchHistory(client)}
-                          className="p-2 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100 transition-colors"
+                          className="p-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition-colors"
                           title="View History"
                         >
                           <History size={18} />
                         </button>
                         <button 
                           onClick={() => toggleAutomation(client)}
-                          className={`p-2 rounded-full transition-colors ${client.is_automated ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}
+                          className={`p-2 rounded-xl transition-colors ${client.is_automated ? 'bg-green-100 text-green-600 shadow-inner' : 'bg-gray-100 text-gray-400'}`}
                           title={client.is_automated ? 'Deactivate' : 'Activate'}
                         >
                           <Power size={18} />
                         </button>
                       </div>
                     </div>
-                    <div className="space-y-2 text-sm text-gray-600">
-                      <p className="flex items-center gap-2">
-                        <span className="font-semibold w-24">Telegram ID:</span>
-                        <code className="bg-gray-100 px-1 rounded">{client.telegram_chat_id}</code>
-                      </p>
-                      <p className="line-clamp-2">
-                        <span className="font-semibold block">Context:</span>
-                        {client.project_context}
-                      </p>
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-gray-400 uppercase text-[10px] w-20">Chat ID:</span>
+                        <code className="bg-gray-50 px-2 py-0.5 rounded text-gray-600 text-xs border border-gray-100">{client.telegram_chat_id}</code>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-gray-400 uppercase text-[10px] w-20">Strategy:</span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest ${
+                          client.response_mode === 'always' ? 'bg-green-50 text-green-700' :
+                          client.response_mode === 'command' ? 'bg-blue-50 text-blue-700' :
+                          'bg-amber-50 text-amber-700'
+                        }`}>
+                          {client.response_mode || 'always'}
+                        </span>
+                      </div>
+                      {client.response_mode === 'away' && (
+                        <div className="pl-20 -mt-1 space-y-1">
+                          <p className="flex items-center gap-1.5 text-[10px] font-bold text-amber-600 uppercase">
+                            <Clock size={12} />
+                            {client.away_start} - {client.away_end}
+                          </p>
+                          {client.away_date_start && (
+                            <p className="flex items-center gap-1.5 text-[10px] font-bold text-amber-600 uppercase">
+                              <Calendar size={12} />
+                              {client.away_date_start} to {client.away_date_end}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      <div className="mt-4 bg-gray-50 p-3 rounded-xl border border-gray-100">
+                        <span className="font-bold text-gray-400 uppercase text-[10px] block mb-1">Context Summary:</span>
+                        <p className="text-gray-700 text-xs line-clamp-3 leading-relaxed italic">
+                          "{client.project_context}"
+                        </p>
+                      </div>
                     </div>
                   </div>
-                  <div className="p-4 bg-gray-50 flex justify-end gap-2 mt-auto">
+                  <div className="p-4 bg-gray-50/50 flex justify-end gap-2 mt-auto">
                     <button 
                       onClick={() => setEditingClient(client)}
-                      className="p-2 text-blue-600 hover:bg-blue-100 rounded transition-colors flex items-center gap-1 text-xs font-medium"
+                      className="px-3 py-1.5 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider"
                     >
-                      <Settings size={16} />
-                      {isNew ? 'Configure' : 'Edit'}
+                      <Settings size={14} />
+                      {isNew ? 'Configure' : 'Manage'}
                     </button>
                     <button 
                       onClick={() => client.id && handleDelete(client.id)}
-                      className="p-2 text-red-600 hover:bg-red-100 rounded transition-colors"
+                      className="p-1.5 text-red-400 hover:bg-red-50 rounded-lg transition-colors"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -240,51 +282,67 @@ export default function Dashboard() {
 
         {/* History Modal */}
         {historyClient && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl h-[80vh] flex flex-col overflow-hidden">
-              <div className="p-6 border-b border-gray-100 flex justify-between items-center">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Conversation History</h2>
-                  <p className="text-gray-500 text-sm">With {historyClient.client_name}</p>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl h-[85vh] flex flex-col overflow-hidden border border-white/20">
+              <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-white">
+                <div className="flex items-center gap-4">
+                  <div className="bg-blue-100 p-3 rounded-2xl text-blue-600">
+                    <Users size={24} />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-gray-900 leading-tight">{historyClient.client_name}</h2>
+                    <p className="text-gray-400 text-xs font-bold uppercase tracking-widest mt-0.5">Live Feed History</p>
+                  </div>
                 </div>
                 <button 
                   onClick={() => setHistoryClient(null)}
-                  className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                  className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-400"
                 >
                   <X size={24} />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-50">
+              <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-gray-50/50 scrollbar-hide">
                 {loadingHistory ? (
-                  <div className="text-center py-10 text-gray-500">Loading history...</div>
+                  <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-4">
+                    <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                    <p className="font-bold text-xs uppercase tracking-widest">Accessing Logs...</p>
+                  </div>
                 ) : history.length === 0 ? (
-                  <div className="text-center py-10 text-gray-500">No messages yet.</div>
+                  <div className="text-center py-20 text-gray-400">
+                    <MessageSquare size={48} className="mx-auto mb-4 opacity-20" />
+                    <p className="font-bold text-xs uppercase tracking-widest">No signals recorded yet.</p>
+                  </div>
                 ) : (
                   history.map((msg) => (
                     <div 
                       key={msg.id} 
-                      className={`flex ${msg.role === 'user' ? 'justify-start' : 'justify-end'}`}
+                      className={`flex flex-col ${msg.role === 'user' ? 'items-start' : 'items-end'}`}
                     >
-                      <div className={`max-w-[80%] p-4 rounded-2xl shadow-sm ${
+                      <div className="flex items-center gap-2 mb-1.5 px-2">
+                        <span className={`text-[10px] font-black uppercase tracking-widest ${msg.role === 'user' ? 'text-gray-400' : 'text-blue-600'}`}>
+                          {msg.sender_name || (msg.role === 'user' ? 'Unknown User' : 'DesaBot')}
+                        </span>
+                        <span className="text-[10px] text-gray-300 font-medium">
+                          {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <div className={`max-w-[85%] p-4 rounded-2xl shadow-sm border ${
                         msg.role === 'user' 
-                          ? 'bg-white text-gray-800 rounded-tl-none' 
-                          : 'bg-blue-600 text-white rounded-tr-none'
+                          ? 'bg-white text-gray-800 rounded-tl-none border-gray-100' 
+                          : 'bg-blue-600 text-white rounded-tr-none border-blue-500 shadow-lg shadow-blue-100'
                       }`}>
-                        <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-                        <p className={`text-[10px] mt-2 opacity-70 ${msg.role === 'user' ? 'text-gray-500' : 'text-blue-100'}`}>
-                          {new Date(msg.created_at).toLocaleString()}
-                        </p>
+                        <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                       </div>
                     </div>
                   ))
                 )}
               </div>
-              <div className="p-4 bg-white border-t border-gray-100 flex justify-center">
+              <div className="p-6 bg-white border-t border-gray-100 flex justify-center">
                 <button 
                   onClick={() => setHistoryClient(null)}
-                  className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+                  className="px-10 py-3 bg-gray-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-gray-800 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-gray-200"
                 >
-                  Close History
+                  Terminate View
                 </button>
               </div>
             </div>
@@ -293,86 +351,183 @@ export default function Dashboard() {
 
         {/* Edit Modal */}
         {editingClient && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+            <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-2xl overflow-hidden max-h-[90vh] overflow-y-auto border border-white/20">
               <form onSubmit={handleSave}>
-                <div className="p-6 border-b border-gray-100">
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    {editingClient.id ? 'Edit Client' : 'Add New Client'}
+                <div className="p-8 border-b border-gray-100 bg-white sticky top-0 z-10">
+                  <h2 className="text-2xl font-black text-gray-900">
+                    {editingClient.id ? 'Configure Project' : 'Initialize New Group'}
                   </h2>
+                  <p className="text-gray-400 text-xs font-bold uppercase tracking-widest mt-1">Project Metadata & Logic</p>
                 </div>
-                <div className="p-6 space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                <div className="p-8 space-y-8">
+                  <div className="grid grid-cols-2 gap-6">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Client Name</label>
+                      <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Internal Title</label>
                       <input 
                         required
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-black"
+                        className="w-full px-5 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none text-gray-900 font-bold transition-all"
                         value={editingClient.client_name}
                         onChange={(e) => setEditingClient({...editingClient, client_name: e.target.value})}
-                        placeholder="e.g. John Doe"
+                        placeholder="Project X Group"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Telegram Chat ID</label>
+                      <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Telegram Chat ID</label>
                       <input 
                         required
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-black"
+                        className="w-full px-5 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none text-gray-900 font-bold transition-all"
                         value={editingClient.telegram_chat_id}
                         onChange={(e) => setEditingClient({...editingClient, telegram_chat_id: e.target.value})}
-                        placeholder="e.g. 123456789"
+                        placeholder="-100123456789"
                       />
                     </div>
                   </div>
+
+                  <div className="bg-blue-600 p-8 rounded-[2rem] shadow-2xl shadow-blue-200 space-y-6">
+                    <h3 className="text-xs font-black text-blue-100 uppercase tracking-[0.2em] flex items-center gap-2">
+                      <Sparkles size={16} />
+                      Automation Matrix
+                    </h3>
+                    
+                    <div>
+                      <label className="block text-[10px] font-black text-white/70 mb-3 uppercase tracking-widest">Active Response Logic</label>
+                      <div className="grid grid-cols-3 gap-3">
+                        {(['always', 'command', 'away'] as const).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => setEditingClient({...editingClient, response_mode: mode})}
+                            className={`px-4 py-3 rounded-2xl text-[10px] font-black tracking-widest transition-all border-2 ${
+                              editingClient.response_mode === mode 
+                                ? 'bg-white text-blue-600 border-white shadow-xl' 
+                                : 'bg-blue-700/50 text-blue-100 border-blue-500 hover:border-blue-300'
+                            }`}
+                          >
+                            {mode.toUpperCase()}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {editingClient.response_mode === 'away' && (
+                      <div className="space-y-6 animate-in zoom-in-95 duration-200">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-[10px] font-black text-white/70 mb-2 uppercase tracking-widest flex items-center gap-2">
+                              <Calendar size={14} /> Start Date
+                            </label>
+                            <input 
+                              type="date"
+                              className="w-full px-4 py-3 bg-white/10 border-2 border-white/20 rounded-2xl outline-none focus:bg-white focus:text-blue-600 focus:border-white text-white font-bold transition-all"
+                              value={editingClient.away_date_start || ''}
+                              onChange={(e) => setEditingClient({...editingClient, away_date_start: e.target.value})}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-black text-white/70 mb-2 uppercase tracking-widest flex items-center gap-2">
+                              <Calendar size={14} /> End Date
+                            </label>
+                            <input 
+                              type="date"
+                              className="w-full px-4 py-3 bg-white/10 border-2 border-white/20 rounded-2xl outline-none focus:bg-white focus:text-blue-600 focus:border-white text-white font-bold transition-all"
+                              value={editingClient.away_date_end || ''}
+                              onChange={(e) => setEditingClient({...editingClient, away_date_end: e.target.value})}
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-[10px] font-black text-white/70 mb-2 uppercase tracking-widest flex items-center gap-2">
+                              <Clock size={14} /> Active From
+                            </label>
+                            <input 
+                              type="time"
+                              className="w-full px-4 py-3 bg-white/10 border-2 border-white/20 rounded-2xl outline-none focus:bg-white focus:text-blue-600 focus:border-white text-white font-bold transition-all"
+                              value={editingClient.away_start}
+                              onChange={(e) => setEditingClient({...editingClient, away_start: e.target.value})}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-black text-white/70 mb-2 uppercase tracking-widest flex items-center gap-2">
+                              <Clock size={14} /> Active Until
+                            </label>
+                            <input 
+                              type="time"
+                              className="w-full px-4 py-3 bg-white/10 border-2 border-white/20 rounded-2xl outline-none focus:bg-white focus:text-blue-600 focus:border-white text-white font-bold transition-all"
+                              value={editingClient.away_end}
+                              onChange={(e) => setEditingClient({...editingClient, away_end: e.target.value})}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {editingClient.response_mode === 'command' && (
+                      <div className="bg-white/10 p-4 rounded-2xl border border-white/10">
+                        <p className="text-[10px] text-white font-bold italic tracking-wider flex items-center gap-2">
+                          <Info size={14} /> 
+                          Bot only triggers on messages starting with "/"
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Project Context</label>
+                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Project Wiki (AI Context)</label>
                     <textarea 
                       required
-                      rows={3}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-black"
+                      rows={4}
+                      className="w-full px-5 py-4 bg-gray-50 border border-gray-200 rounded-[1.5rem] focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none text-gray-900 font-medium transition-all leading-relaxed"
                       value={editingClient.project_context}
                       onChange={(e) => setEditingClient({...editingClient, project_context: e.target.value})}
-                      placeholder="Background about the project, tech stack, current status..."
+                      placeholder="Define the project scope, tech stack, and key stakeholders..."
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Specific Instructions</label>
+                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Behavioral Directives</label>
                     <textarea 
                       required
                       rows={3}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-black"
+                      className="w-full px-5 py-4 bg-gray-50 border border-gray-200 rounded-[1.5rem] focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none text-gray-900 font-medium transition-all leading-relaxed"
                       value={editingClient.specific_instructions}
                       onChange={(e) => setEditingClient({...editingClient, specific_instructions: e.target.value})}
-                      placeholder="How to reply? Friendly, formal? Any specific things to mention or avoid?"
+                      placeholder="Tone of voice, specific constraints, or people to watch for..."
                     />
                   </div>
-                  <div className="flex items-center gap-2 py-2">
-                    <input 
-                      type="checkbox" 
-                      id="is_automated"
-                      className="w-4 h-4 text-blue-600 rounded"
-                      checked={editingClient.is_automated}
-                      onChange={(e) => setEditingClient({...editingClient, is_automated: e.target.checked})}
-                    />
-                    <label htmlFor="is_automated" className="text-sm font-medium text-gray-700">
-                      Enable automation for this client
-                    </label>
+                  
+                  <div className="bg-gray-50 p-6 rounded-[2rem] border border-gray-100">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-sm font-black text-gray-900 uppercase tracking-wider">Master Control</h4>
+                        <p className="text-[10px] text-gray-400 font-bold uppercase mt-1">Global AI Engagement Toggle</p>
+                      </div>
+                      <div className="relative inline-flex items-center cursor-pointer">
+                        <input 
+                          type="checkbox" 
+                          id="is_automated_toggle"
+                          className="sr-only peer"
+                          checked={editingClient.is_automated}
+                          onChange={(e) => setEditingClient({...editingClient, is_automated: e.target.checked})}
+                        />
+                        <div className="w-14 h-8 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-6 peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-green-500"></div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div className="p-6 bg-gray-50 flex justify-end gap-3">
+                <div className="p-8 bg-gray-50 border-t border-gray-100 flex justify-end gap-4 sticky bottom-0 z-10">
                   <button 
                     type="button"
                     onClick={() => setEditingClient(null)}
-                    className="px-4 py-2 text-gray-700 hover:bg-gray-200 rounded-lg transition-colors"
+                    className="px-8 py-3 text-gray-400 font-black text-[10px] uppercase tracking-widest hover:text-gray-900 transition-colors"
                   >
-                    Cancel
+                    Abort
                   </button>
                   <button 
                     type="submit"
-                    className="px-6 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2 hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200"
+                    className="px-12 py-4 bg-gray-900 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl hover:bg-black transition-all hover:scale-105 active:scale-95 shadow-2xl shadow-gray-200"
                   >
-                    <Save size={18} />
-                    Save Client
+                    Sync Parameters
                   </button>
                 </div>
               </form>
@@ -383,4 +538,3 @@ export default function Dashboard() {
     </div>
   );
 }
-/** test comment */

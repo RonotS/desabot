@@ -12,7 +12,19 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { id, telegram_chat_id, client_name, project_context, specific_instructions, is_automated } = await req.json();
+    const { 
+      id, 
+      telegram_chat_id, 
+      client_name, 
+      project_context, 
+      specific_instructions, 
+      is_automated,
+      response_mode,
+      away_start,
+      away_end,
+      away_date_start,
+      away_date_end
+    } = await req.json();
 
     if (id) {
       // Update
@@ -23,7 +35,12 @@ export async function POST(req: NextRequest) {
           client_name = ${client_name},
           project_context = ${project_context},
           specific_instructions = ${specific_instructions},
-          is_automated = ${is_automated}
+          is_automated = ${is_automated},
+          response_mode = ${response_mode},
+          away_start = ${away_start},
+          away_end = ${away_end},
+          away_date_start = ${away_date_start},
+          away_date_end = ${away_date_end}
         WHERE id = ${id}
         RETURNING *
       `;
@@ -31,8 +48,30 @@ export async function POST(req: NextRequest) {
     } else {
       // Create
       const created = await sql`
-        INSERT INTO clients (telegram_chat_id, client_name, project_context, specific_instructions, is_automated)
-        VALUES (${telegram_chat_id}, ${client_name}, ${project_context}, ${specific_instructions}, ${is_automated})
+        INSERT INTO clients (
+          telegram_chat_id, 
+          client_name, 
+          project_context, 
+          specific_instructions, 
+          is_automated,
+          response_mode,
+          away_start,
+          away_end,
+          away_date_start,
+          away_date_end
+        )
+        VALUES (
+          ${telegram_chat_id}, 
+          ${client_name}, 
+          ${project_context}, 
+          ${specific_instructions}, 
+          ${is_automated},
+          ${response_mode || 'always'},
+          ${away_start || '18:00'},
+          ${away_end || '08:00'},
+          ${away_date_start || null},
+          ${away_date_end || null}
+        )
         RETURNING *
       `;
       return NextResponse.json(created[0]);
