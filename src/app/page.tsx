@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Save, MessageSquare, Power, Info, Settings } from 'lucide-react';
+import { Plus, Trash2, Save, MessageSquare, Power, Info, Settings, History, X } from 'lucide-react';
 
 interface Client {
   id?: number;
@@ -12,11 +12,20 @@ interface Client {
   is_automated: boolean;
 }
 
+interface Message {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+}
+
 export default function Dashboard() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
-  const [isSetupDone, setIsSetupDone] = useState(false);
+  const [historyClient, setHistoryClient] = useState<Client | null>(null);
+  const [history, setHistory] = useState<Message[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   useEffect(() => {
     fetchClients();
@@ -36,12 +45,27 @@ export default function Dashboard() {
     }
   };
 
+  const fetchHistory = async (client: Client) => {
+    setHistoryClient(client);
+    setLoadingHistory(true);
+    try {
+      const res = await fetch(`/api/history?clientId=${client.id}`);
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setHistory(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch history', err);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
   const runSetup = async () => {
     try {
       const res = await fetch('/api/setup');
       const data = await res.json();
       alert(data.message || data.error);
-      setIsSetupDone(true);
       fetchClients();
     } catch (err) {
       alert('Setup failed');
@@ -153,13 +177,22 @@ export default function Dashboard() {
                 <div className="p-6 border-b border-gray-100">
                   <div className="flex justify-between items-start mb-4">
                     <h3 className="text-lg font-bold text-gray-900">{client.client_name}</h3>
-                    <button 
-                      onClick={() => toggleAutomation(client)}
-                      className={`p-2 rounded-full transition-colors ${client.is_automated ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}
-                      title={client.is_automated ? 'Deactivate' : 'Activate'}
-                    >
-                      <Power size={18} />
-                    </button>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => fetchHistory(client)}
+                        className="p-2 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100 transition-colors"
+                        title="View History"
+                      >
+                        <History size={18} />
+                      </button>
+                      <button 
+                        onClick={() => toggleAutomation(client)}
+                        className={`p-2 rounded-full transition-colors ${client.is_automated ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}
+                        title={client.is_automated ? 'Deactivate' : 'Activate'}
+                      >
+                        <Power size={18} />
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2 text-sm text-gray-600">
                     <p className="flex items-center gap-2">
@@ -188,6 +221,59 @@ export default function Dashboard() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* History Modal */}
+        {historyClient && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl h-[80vh] flex flex-col overflow-hidden">
+              <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900">Conversation History</h2>
+                  <p className="text-gray-500 text-sm">With {historyClient.client_name}</p>
+                </div>
+                <button 
+                  onClick={() => setHistoryClient(null)}
+                  className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                >
+                  <X size={24} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-50">
+                {loadingHistory ? (
+                  <div className="text-center py-10 text-gray-500">Loading history...</div>
+                ) : history.length === 0 ? (
+                  <div className="text-center py-10 text-gray-500">No messages yet.</div>
+                ) : (
+                  history.map((msg) => (
+                    <div 
+                      key={msg.id} 
+                      className={`flex ${msg.role === 'user' ? 'justify-start' : 'justify-end'}`}
+                    >
+                      <div className={`max-w-[80%] p-4 rounded-2xl shadow-sm ${
+                        msg.role === 'user' 
+                          ? 'bg-white text-gray-800 rounded-tl-none' 
+                          : 'bg-blue-600 text-white rounded-tr-none'
+                      }`}>
+                        <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                        <p className={`text-[10px] mt-2 opacity-70 ${msg.role === 'user' ? 'text-gray-500' : 'text-blue-100'}`}>
+                          {new Date(msg.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="p-4 bg-white border-t border-gray-100 flex justify-center">
+                <button 
+                  onClick={() => setHistoryClient(null)}
+                  className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+                >
+                  Close History
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
