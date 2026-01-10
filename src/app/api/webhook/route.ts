@@ -6,6 +6,31 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI,
 });
 
+async function generateImage(prompt: string) {
+  const url = 'https://api.imagerouter.io/v1/openai/images/generations';
+  const payload = {
+    prompt: prompt,
+    model: 'asiryan/Realistic-Vision'
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.IMAGEROUTER_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+    return data.data?.[0]?.url || null;
+  } catch (error) {
+    console.error('Image generation error:', error);
+    return null;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -22,23 +47,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    // Sender Information
     const senderFirstName = message.from?.first_name || 'Unknown';
     const senderLastName = message.from?.last_name || '';
     const senderFullName = `${senderFirstName} ${senderLastName}`.trim();
 
-    // Group Information
     const isGroup = message.chat.type === 'group' || message.chat.type === 'supergroup';
     const chatTitle = isGroup ? message.chat.title : senderFullName;
 
-    // 1. Look up the client/group
     let clients = await sql`
       SELECT * FROM clients 
       WHERE telegram_chat_id = ${chatId}
     `;
 
     let client;
-
     if (!clients || clients.length === 0) {
       const newClients = await sql`
         INSERT INTO clients (telegram_chat_id, client_name, project_context, specific_instructions, is_automated, response_mode, away_start, away_end)
@@ -50,42 +71,32 @@ export async function POST(req: NextRequest) {
       client = clients[0];
     }
 
-    // 2. Log User Message with Sender Name (and note if it's a photo)
     const logContent = hasPhoto ? `[Photo] ${userText}` : userText;
     await sql`
       INSERT INTO messages (client_id, role, content, sender_name)
       VALUES (${client.id}, 'user', ${logContent}, ${senderFullName})
     `;
     
-    // 3. Determine if we should respond (Using Manila Timezone)
     let shouldRespond = false;
     if (client.is_automated) {
       const mode = client.response_mode || 'always';
-
       if (mode === 'always') {
         shouldRespond = true;
       } else if (mode === 'command') {
         shouldRespond = userText.startsWith('/');
       } else if (mode === 'away') {
-        // Manila Timezone Fix
         const nowInManila = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
-        
-        // Date Check
         let dateInRange = true;
         if (client.away_date_start && client.away_date_end) {
           const currentDateStr = nowInManila.toISOString().split('T')[0];
           dateInRange = currentDateStr >= client.away_date_start && currentDateStr <= client.away_date_end;
         }
-
         if (dateInRange) {
-          // Time Check
           const hours = nowInManila.getHours().toString().padStart(2, '0');
           const minutes = nowInManila.getMinutes().toString().padStart(2, '0');
           const currentTime = `${hours}:${minutes}`;
-
           const start = client.away_start || '18:00';
           const end = client.away_end || '08:00';
-
           if (start < end) {
             shouldRespond = currentTime >= start && currentTime <= end;
           } else {
@@ -95,11 +106,40 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 4. Generate and log response if needed
     if (shouldRespond) {
+      // KEYWORD TRIGGER: "generate an image of..."
+      const keyword = "generate an image of";
+      const lowerText = userText.toLowerCase();
+      
+      if (lowerText.includes(keyword)) {
+        const promptIndex = lowerText.indexOf(keyword) + keyword.length;
+        const prompt = userText.substring(promptIndex).trim();
+        
+        if (prompt) {
+          const generatedImageUrl = await generateImage(prompt);
+          if (generatedImageUrl) {
+            await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_API}/sendPhoto`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chat_id: chatId,
+                photo: generatedImageUrl,
+                caption: `Generated for ${senderFirstName}: "${prompt}"`
+              }),
+            });
+
+            await sql`
+              INSERT INTO messages (client_id, role, content, sender_name)
+              VALUES (${client.id}, 'assistant', ${`Generated image for: ${prompt}`}, 'DesaBot')
+            `;
+            return NextResponse.json({ ok: true });
+          }
+        }
+      }
+
+      // Normal OpenAI Flow
       let imageUrl = '';
       if (hasPhoto) {
-        // Get the largest photo size
         const photo = message.photo[message.photo.length - 1];
         const fileRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_API}/getFile?file_id=${photo.file_id}`);
         const fileData = await fileRes.json();
@@ -115,7 +155,8 @@ export async function POST(req: NextRequest) {
           Project Context: ${client.project_context || 'No specific project context provided.'}
           Instructions: ${client.specific_instructions || 'Be professional and helpful.'}
           Important: You are in a chat with multiple people. Address them by name if appropriate.
-          Vision: If an image is provided, analyze it and help the user based on the project context.` 
+          Vision: If an image is provided, analyze it and help the user.
+          Image Generation: If someone asks to "generate an image of...", you can do it. (Though this is now also handled by a keyword trigger).` 
         }
       ];
 
@@ -138,21 +179,21 @@ export async function POST(req: NextRequest) {
 
       const aiResponse = completion.choices[0].message.content || '';
 
-      // Send back to Telegram
-      await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_API}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: aiResponse,
-        }),
-      });
+      if (aiResponse.trim()) {
+        await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_API}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: aiResponse,
+          }),
+        });
 
-      // Log AI Response
-      await sql`
-        INSERT INTO messages (client_id, role, content, sender_name)
-        VALUES (${client.id}, 'assistant', ${aiResponse}, 'DesaBot')
-      `;
+        await sql`
+          INSERT INTO messages (client_id, role, content, sender_name)
+          VALUES (${client.id}, 'assistant', ${aiResponse}, 'DesaBot')
+        `;
+      }
     }
 
     return NextResponse.json({ ok: true });
