@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Save, MessageSquare, Power, Info, Settings, History, X } from 'lucide-react';
+import { Plus, Trash2, Save, MessageSquare, Power, Info, Settings, History, X, UserPlus, Sparkles } from 'lucide-react';
 
 interface Client {
   id?: number;
@@ -155,7 +155,7 @@ export default function Dashboard() {
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-20 text-center">
             <Info className="mx-auto text-gray-400 mb-4" size={48} />
             <h3 className="text-xl font-medium text-gray-900 mb-2">No clients configured</h3>
-            <p className="text-gray-500 mb-6">Start by adding a client and their project context.</p>
+            <p className="text-gray-500 mb-6">Start by adding a client or wait for someone to message the bot.</p>
             <button 
               onClick={() => setEditingClient({ 
                 telegram_chat_id: '', 
@@ -172,55 +172,69 @@ export default function Dashboard() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {clients.map((client) => (
-              <div key={client.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-                <div className="p-6 border-b border-gray-100">
-                  <div className="flex justify-between items-start mb-4">
-                    <h3 className="text-lg font-bold text-gray-900">{client.client_name}</h3>
-                    <div className="flex gap-2">
-                      <button 
-                        onClick={() => fetchHistory(client)}
-                        className="p-2 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100 transition-colors"
-                        title="View History"
-                      >
-                        <History size={18} />
-                      </button>
-                      <button 
-                        onClick={() => toggleAutomation(client)}
-                        className={`p-2 rounded-full transition-colors ${client.is_automated ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}
-                        title={client.is_automated ? 'Deactivate' : 'Activate'}
-                      >
-                        <Power size={18} />
-                      </button>
+            {clients.map((client) => {
+              const isNew = client.project_context === 'Discovered via Telegram';
+              return (
+                <div key={client.id} className={`bg-white rounded-xl shadow-sm border overflow-hidden flex flex-col transition-all ${isNew ? 'border-amber-200 ring-2 ring-amber-50' : 'border-gray-200'}`}>
+                  <div className="p-6 border-b border-gray-100">
+                    <div className="flex justify-between items-start mb-4">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                          {client.client_name}
+                          {isNew && (
+                            <span className="bg-amber-100 text-amber-700 text-[10px] uppercase font-black px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <Sparkles size={10} />
+                              New
+                            </span>
+                          )}
+                        </h3>
+                      </div>
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={() => fetchHistory(client)}
+                          className="p-2 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100 transition-colors"
+                          title="View History"
+                        >
+                          <History size={18} />
+                        </button>
+                        <button 
+                          onClick={() => toggleAutomation(client)}
+                          className={`p-2 rounded-full transition-colors ${client.is_automated ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}
+                          title={client.is_automated ? 'Deactivate' : 'Activate'}
+                        >
+                          <Power size={18} />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-2 text-sm text-gray-600">
+                      <p className="flex items-center gap-2">
+                        <span className="font-semibold w-24">Telegram ID:</span>
+                        <code className="bg-gray-100 px-1 rounded">{client.telegram_chat_id}</code>
+                      </p>
+                      <p className="line-clamp-2">
+                        <span className="font-semibold block">Context:</span>
+                        {client.project_context}
+                      </p>
                     </div>
                   </div>
-                  <div className="space-y-2 text-sm text-gray-600">
-                    <p className="flex items-center gap-2">
-                      <span className="font-semibold w-24">Telegram ID:</span>
-                      <code className="bg-gray-100 px-1 rounded">{client.telegram_chat_id}</code>
-                    </p>
-                    <p className="line-clamp-2">
-                      <span className="font-semibold block">Context:</span>
-                      {client.project_context}
-                    </p>
+                  <div className="p-4 bg-gray-50 flex justify-end gap-2 mt-auto">
+                    <button 
+                      onClick={() => setEditingClient(client)}
+                      className="p-2 text-blue-600 hover:bg-blue-100 rounded transition-colors flex items-center gap-1 text-xs font-medium"
+                    >
+                      <Settings size={16} />
+                      {isNew ? 'Configure' : 'Edit'}
+                    </button>
+                    <button 
+                      onClick={() => client.id && handleDelete(client.id)}
+                      className="p-2 text-red-600 hover:bg-red-100 rounded transition-colors"
+                    >
+                      <Trash2 size={16} />
+                    </button>
                   </div>
                 </div>
-                <div className="p-4 bg-gray-50 flex justify-end gap-2 mt-auto">
-                  <button 
-                    onClick={() => setEditingClient(client)}
-                    className="p-2 text-blue-600 hover:bg-blue-100 rounded transition-colors"
-                  >
-                    <Settings size={18} />
-                  </button>
-                  <button 
-                    onClick={() => client.id && handleDelete(client.id)}
-                    className="p-2 text-red-600 hover:bg-red-100 rounded transition-colors"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

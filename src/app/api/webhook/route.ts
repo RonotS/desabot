@@ -18,55 +18,69 @@ export async function POST(req: NextRequest) {
 
     const chatId = message.chat.id;
     const userText = message.text;
+    const firstName = message.from?.first_name || 'Unknown';
+    const lastName = message.from?.last_name || '';
+    const fullName = `${firstName} ${lastName}`.trim();
 
     // 1. Look up the client
-    const clients = await sql`
+    let clients = await sql`
       SELECT * FROM clients 
       WHERE telegram_chat_id = ${chatId}
     `;
 
-    if (clients && clients.length > 0) {
-      const client = clients[0];
+    let client;
 
-      // 2. Log User Message
+    if (!clients || clients.length === 0) {
+      // AUTO-DISCOVERY: Create a new client entry if they don't exist
+      const newClients = await sql`
+        INSERT INTO clients (telegram_chat_id, client_name, project_context, specific_instructions, is_automated)
+        VALUES (${chatId}, ${fullName}, 'Discovered via Telegram', 'No instructions yet. Automation is OFF by default.', false)
+        RETURNING *
+      `;
+      client = newClients[0];
+      console.log(`Auto-discovered new user: ${fullName} (${chatId})`);
+    } else {
+      client = clients[0];
+    }
+
+    // 2. Log User Message
+    await sql`
+      INSERT INTO messages (client_id, role, content)
+      VALUES (${client.id}, 'user', ${userText})
+    `;
+    
+    // 3. If automated, generate and log response
+    if (client.is_automated) {
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { 
+            role: "system", 
+            content: `You are an AI assistant representing a developer.
+            Project Context: ${client.project_context || 'No specific project context provided.'}
+            Instructions: ${client.specific_instructions || 'Be professional and helpful.'}` 
+          },
+          { role: "user", content: userText },
+        ],
+      });
+
+      const aiResponse = completion.choices[0].message.content || '';
+
+      // Send back to Telegram
+      await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_API}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: aiResponse,
+        }),
+      });
+
+      // Log AI Response
       await sql`
         INSERT INTO messages (client_id, role, content)
-        VALUES (${client.id}, 'user', ${userText})
+        VALUES (${client.id}, 'assistant', ${aiResponse})
       `;
-      
-      // 3. If automated, generate and log response
-      if (client.is_automated) {
-        const completion = await openai.chat.completions.create({
-          model: "gpt-4o",
-          messages: [
-            { 
-              role: "system", 
-              content: `You are an AI assistant representing a developer.
-              Project Context: ${client.project_context || 'No specific project context provided.'}
-              Instructions: ${client.specific_instructions || 'Be professional and helpful.'}` 
-            },
-            { role: "user", content: userText },
-          ],
-        });
-
-        const aiResponse = completion.choices[0].message.content || '';
-
-        // Send back to Telegram
-        await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_API}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: aiResponse,
-          }),
-        });
-
-        // Log AI Response
-        await sql`
-          INSERT INTO messages (client_id, role, content)
-          VALUES (${client.id}, 'assistant', ${aiResponse})
-        `;
-      }
     }
 
     return NextResponse.json({ ok: true });
