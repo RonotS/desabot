@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Save, MessageSquare, Power, Info, Settings, History, X, Sparkles, Clock, Calendar, Users } from 'lucide-react';
+import { Plus, Trash2, Save, MessageSquare, Power, Info, Settings, History, X, Sparkles, Clock, Calendar, Users, FileText, CheckSquare, Loader2 } from 'lucide-react';
 
 interface Client {
   id?: number;
@@ -32,6 +32,11 @@ export default function Dashboard() {
   const [historyClient, setHistoryClient] = useState<Client | null>(null);
   const [history, setHistory] = useState<Message[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+
+  const [analysisResult, setAnalysisResult] = useState<string | null>(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisType, setAnalysisType] = useState<'summary' | 'tasks' | null>(null);
+  const [analysisClient, setAnalysisClient] = useState<Client | null>(null);
 
   useEffect(() => {
     fetchClients();
@@ -117,6 +122,31 @@ export default function Dashboard() {
       fetchClients();
     } catch (err) {
       alert('Toggle failed');
+    }
+  };
+
+  const runAnalysis = async (client: Client, type: 'summary' | 'tasks') => {
+    setAnalysisClient(client);
+    setAnalysisType(type);
+    setAnalysisLoading(true);
+    setAnalysisResult(null);
+
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: client.id, action: type }),
+      });
+      const data = await res.json();
+      if (data.result) {
+        setAnalysisResult(data.result);
+      } else {
+        setAnalysisResult(data.error || "No result generated.");
+      }
+    } catch (err) {
+      setAnalysisResult("Analysis failed. Please try again.");
+    } finally {
+      setAnalysisLoading(false);
     }
   };
 
@@ -213,6 +243,20 @@ export default function Dashboard() {
                         >
                           <History size={18} />
                         </button>
+                        <button
+                          onClick={() => runAnalysis(client, 'summary')}
+                          className="p-2 bg-purple-50 text-purple-600 rounded-xl hover:bg-purple-100 transition-colors"
+                          title="Daily Summary"
+                        >
+                          <FileText size={18} />
+                        </button>
+                        <button
+                          onClick={() => runAnalysis(client, 'tasks')}
+                          className="p-2 bg-teal-50 text-teal-600 rounded-xl hover:bg-teal-100 transition-colors"
+                          title="Extract Tasks"
+                        >
+                          <CheckSquare size={18} />
+                        </button>
                         <button 
                           onClick={() => toggleAutomation(client)}
                           className={`p-2 rounded-xl transition-colors ${client.is_automated ? 'bg-green-100 text-green-600 shadow-inner' : 'bg-gray-100 text-gray-400'}`}
@@ -277,6 +321,61 @@ export default function Dashboard() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* Analysis Modal */}
+        {analysisClient && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl h-[85vh] flex flex-col overflow-hidden border border-white/20">
+              <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-white">
+                <div className="flex items-center gap-4">
+                  <div className={`p-3 rounded-2xl ${analysisType === 'summary' ? 'bg-purple-100 text-purple-600' : 'bg-teal-100 text-teal-600'}`}>
+                    {analysisType === 'summary' ? <FileText size={24} /> : <CheckSquare size={24} />}
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-gray-900 leading-tight">{analysisClient.client_name}</h2>
+                    <p className="text-gray-400 text-xs font-bold uppercase tracking-widest mt-0.5">
+                      {analysisType === 'summary' ? '24h Intelligence Brief' : 'Action Item Extraction'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setAnalysisClient(null)}
+                  className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-400"
+                >
+                  <X size={24} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-8 bg-gray-50/50 scrollbar-hide">
+                {analysisLoading ? (
+                  <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-4">
+                    <Loader2 size={48} className="animate-spin text-blue-600" />
+                    <p className="font-bold text-xs uppercase tracking-widest animate-pulse">Analyzing Project Data...</p>
+                  </div>
+                ) : (
+                  <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 prose prose-blue max-w-none">
+                     {analysisResult ? (
+                       <div className="whitespace-pre-wrap leading-relaxed font-medium text-gray-700">
+                         {analysisResult}
+                       </div>
+                     ) : (
+                       <div className="text-center text-gray-400">
+                         <p>No data returned.</p>
+                       </div>
+                     )}
+                  </div>
+                )}
+              </div>
+              <div className="p-6 bg-white border-t border-gray-100 flex justify-center">
+                <button
+                  onClick={() => setAnalysisClient(null)}
+                  className="px-10 py-3 bg-gray-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-gray-800 transition-all hover:scale-105 active:scale-95 shadow-xl shadow-gray-200"
+                >
+                  Close Report
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
